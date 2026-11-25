@@ -20,3 +20,8 @@ def test_core_tests_pass():
 
 def test_has_swarm_column():
     assert '<section class="col" id="col-swarm">' in VIEWER.read_text()
+
+
+def test_has_a_part_picker():
+    text = VIEWER.read_text()
+    assert '<select id="part-select">' in text and 'id="why-loop"' in text and 'id="why-swarm"' in text

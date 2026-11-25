@@ -41,3 +41,15 @@
 - id: trays
   set: wands
   ref: '346'
+# Shopping lists (WANDS multi): parts that do not depend on each other. Part 2 of the talk: the
+# swarm against the agent loop. Picked from a scan of all 20 (2026-11-25, one run, parts covered
+# in the top 10, loop vs swarm), then rehearsed twice each:
+# shop-hero (m15): scan 2 vs 4 of 4; rehearsal loop 3 and 2, swarm 4 and 4.
+# shop-three (m12): scan 2 vs 3 of 3; rehearsal loop 2 and 2, swarm 3 and 3.
+# (m18 was 1 vs 3 in the scan but 3 vs 3 and 1 vs 2 in rehearsal: too noisy, dropped.)
+- id: shop-hero
+  set: wands-multi
+  ref: m15
+- id: shop-three
+  set: wands-multi
+  ref: m12

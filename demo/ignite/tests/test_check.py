@@ -1,4 +1,11 @@
-from demo.ignite.check import MatchProof, MusiqueProof, RatedProof, load_proofs, wands_labels
+from demo.ignite.check import (
+    MatchProof,
+    MultiProof,
+    MusiqueProof,
+    RatedProof,
+    load_proofs,
+    wands_labels,
+)
 from demo.ignite.corpus import Question
 from demo.ignite.public.wands_match import MatchRule, load_products
 from demo.ignite.tests.helpers import demo_data
@@ -68,3 +75,38 @@ def test_match_coverage_counts_right_results_per_target(tmp_path):
 def test_load_proofs_for_musique_reads_no_wands_files():
     proofs = load_proofs(demo_data().questions, wands_folder=None)
     assert {type(p) for p in proofs.values()} == {MusiqueProof}
+
+
+def _multi():
+    return MultiProof(_q(set="wands-multi", kind="multi", ref="m01",
+                         text="I'm shopping for a few things: wood bed; glass lamp.",
+                         gold=["wands-0", "wands-2"],
+                         parts={"wood bed": ["wands-0"], "glass lamp": ["wands-2"]}))
+
+
+def test_multi_proof_names_the_part_a_result_is_right_for():
+    p = _multi()
+    assert "“wood bed”" in p.rule() and "“glass lamp”" in p.rule() and "Exact" in p.rule()
+    right = p.check("wands-2")
+    assert right["verdict"] == "right" and right["target"] == "glass lamp"
+    assert "glass lamp" in right["why"]
+    assert p.check("wands-9")["verdict"] == "wrong"
+
+
+def test_multi_coverage_counts_right_results_per_part():
+    p = _multi()
+    assert p.coverage_label == "part"
+    assert p.coverage(["wands-0", "wands-0", "wands-9"]) == [["wood bed", 2], ["glass lamp", 0]]
+
+
+def test_load_proofs_gives_multi_questions_a_multi_proof():
+    q = _multi().q
+    assert isinstance(load_proofs({q.id: q}, wands_folder=_wands_dummy())[q.id], MultiProof)
+
+
+def _wands_dummy():
+    import tempfile
+    from pathlib import Path
+    d = Path(tempfile.mkdtemp())
+    (d / "label.csv").write_text("id\tquery_id\tproduct_id\tlabel\n")
+    return d

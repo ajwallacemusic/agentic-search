@@ -13,31 +13,40 @@ Talk: "Will the Real Agentic Search Please Stand Up?" (Egen Ignite). Specs:
 `docs/superpowers/specs/2026-10-30-ignite-wands-design.md`,
 `docs/superpowers/specs/2026-11-19-ignite-swarm-design.md`.
 
-## The story in four parts
+## The story (2026-11-25)
 
-1. **MuSiQue: the loop wins on multi-hop questions.** Each hop needs a fact from the hop before
-   it. One planned pass cannot know what to search for next.
-2. **WANDS: the loop does not help plain product search.** Same models, same settings. Ranking
-   is about the same (within noise; nDCG@10 0.832 vs 0.825) for about 1.2× the cost: the loop
-   usually stops after one turn. Use the least agentic setting that works.
-3. **WANDS match: the loop wins again when the question has steps.** Same WANDS catalogue, our own
-   rule-labeled questions: "I have product X. Find a Y with the same wood tone." First find X and
-   read its wood tone, then search for Y. One pass cannot do the second step.
-4. **Swarm: splitting does not help when the work is a chain.** A swarm splits the work into
-   parts that run side by side. Our questions are chains: hop 2 needs hop 1's answer, and "same
-   wood tone" needs the anchor's wood tone read first. So the swarm loses to the single harness
-   on all three sets, at a higher cost, and on WANDS match it is far below the harness (P@10
-   0.140 vs 0.620). The
-   exception is when the model already knows the chain: on `hero` the split named the state
-   capital and its neighbours from the model's own memory, and the swarm found 4 of 4.
+1. **What agentic search is, and what it is not.** A loop: plan, search, judge the results,
+   decide whether to go again. Not one search, and not an LLM rewriting the query once (that is
+   still one pass).
+2. **Agentic vs one pass (demo part 1, live: retrieval vs harness).** The loop wins when the
+   question has steps: MuSiQue multi-hop (`hero`) and WANDS match (`match-hero`). It does not help
+   plain product search (`awning`): use the least agentic setting that works.
+3. **Tuning it, by task.**
+   - **Decision model as the judge** (chart): the same loop with Gemini Decision 1 instead of a
+     general LLM judge scores higher on 3 of 4 sets and is faster and cheaper on all 4.
+   - **A trained search model, SID-2 Swarm** (chart): out of the box it ties our tuned loop on
+     the chain sets, at 2.5–8× the cost.
+   - **Swarm** (demo part 2, live: harness vs swarm): on shopping lists whose parts do not depend
+     on each other (`shop-hero`), the swarm covers more parts; on chains it falls apart.
 
-Three question sets, two corpora, all in `questions.yaml`:
+The viewer's **Show** picker switches parts: part 1 shows one pass and the loop, part 2 the loop
+and the swarm, and "All three" is the earlier three-lane view. Picking a shopping-list question
+opens part 2 by itself.
+
+Why our swarm loses on chains: a swarm splits the work into parts that run side by side. Hop 2
+needs hop 1's answer, and "same wood tone" needs the anchor's wood tone read first, so the split
+cannot know what to search for. The exception is when the model already knows the chain: on
+`hero` the split named the state capital and its neighbours from the model's own memory, and the
+swarm found 4 of 4.
+
+Four question sets, two corpora, all in `questions.yaml`:
 
 | set | corpus | questions | gold |
 |---|---|---|---|
 | `musique` | MuSiQue sample, 5,000 Wikipedia paragraphs (`wiki`) | MuSiQue ids | the supporting paragraphs (human labels) |
 | `wands` | WANDS catalogue, 42,994 products (`products`) | WANDS query ids | "Exact" labels (human labels) |
 | `wands-match` | the same WANDS catalogue | rule ids from `wands_match.yaml` | made by a rule from WANDS product features (ours) |
+| `wands-multi` | the same WANDS catalogue | question ids from `wands_multi.yaml` | each part's "Exact" labels (human labels); scored as parts covered in the top 10 |
 
 Be open about the picks: every demo question was picked from a full scan because it shows the
 point clearly (`tuning-log.md`, rounds 9 and 10). The fair numbers are the averages in
@@ -82,6 +91,20 @@ the question's own words does not find them.
 - `trays` (query 346, "nesting tray set"): a tie at the same cost since round 14 (it was 4.5× at
   60 s before the rule). Rehearsal 2026-11-19, 2 runs: all three modes 9 of 19 gold in top 10;
   retrieval and harness about $0.015–0.017, 13–15 s; swarm $0.053–0.062, 27–28 s.
+
+### Shopping-list hero (part 2)
+
+`shop-hero` (`wands-multi` question `m15`):
+
+> I'm shopping for a few things: fleur de lis living candle wall sconce bronze; owl; mattress foam
+> topper queen; iittala bowl.
+
+Four real Wayfair shopper queries joined into one list. The parts do not depend on each other.
+Score: parts with at least one Exact product in the top 10. Rehearsal 2026-11-25, 2 runs: swarm
+4 of 4 parts both times (12 s, $0.040); agent loop 3 and 2 of 4 (6 s, $0.010). The loop stops
+after one turn: its top 10 is already 9 of 10 right, but none of it is a sconce, so a part is
+missing. The swarm gives each item its own agent. Backup: `shop-three` (`m12`, beach blue
+headboard; outdoor storage; hillsby oriental rug): swarm 3 of 3 both runs, loop 2 of 3 both runs.
 
 ### WANDS match hero
 
@@ -259,8 +282,13 @@ is set (the viewer itself runs the `ignite` and `ignite-wands` profiles).
 
 `viewer/index.html`, one file, no build step, no network calls except to `serve.py`.
 
-- **Live:** open `http://127.0.0.1:8765/`, pick a question (grouped by set), press **Run**. All three
-  modes start at the same time. At 1920×1080 the three columns sit side by side (about 610 px
+- **Live:** open `http://127.0.0.1:8765/`, pick a question (grouped by set), press **Run**. The
+  lanes of the current part start at the same time. **Show** picks the part: "Part 1 · One pass
+  vs agent loop", "Part 2 · Agent loop vs swarm" or "All three". A shopping-list question opens
+  part 2; switching parts stops a live run (or rewinds a replay). Shopping lists score as parts
+  covered ("3 of 4 parts covered"), with right results per part under the score.
+  Bookmarks: `http://127.0.0.1:8765/?q=hero` (part 1), `?q=match-hero`, `?q=shop-hero` (part 2),
+  `?q=hero&part=all` (all three lanes). At 1920×1080 the three columns sit side by side (about 610 px
   each); below 1500 px the swarm column goes under the other two, below 1100 px all three stack.
 - **Swarm column:** the split's parts, then one row per agent: its part, one dot per turn, hits
   so far and status (running, ✓ done, ✗ failed, ✂ cut at 120 s). Then the merged top 10.
@@ -397,6 +425,10 @@ Backup runs in `runs/`, newest first:
   SID-2 Swarm): `20261125-130753-hero-*` (1/4, 4/4, 4/4, 2/4), `20261125-130848-hero-*` (1/4, 4/4,
   4/4, 4/4), `20261125-130945-match-hero-*` and `20261125-131044-match-hero-*` (0, 10, 3, 7). The
   viewer has no SID lane, so leave out the `-sid-swarm.jsonl` file when you pick files. Use these for replay.
+
+- 2026-11-25, part 2 (harness / swarm, parts covered): `20261125-135217-shop-hero-*` (3/4, 4/4),
+  `20261125-135244-shop-hero-*` (2/4, 4/4), `20261125-135311-shop-three-*` and
+  `20261125-135339-shop-three-*` (2/3, 3/3). Pick "Part 2" in **Show** before loading them.
 
 Older (Argon):
 

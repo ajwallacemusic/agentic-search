@@ -7,6 +7,7 @@ open a result and see the proof instead of trusting the mark.
 - musique: the paragraphs the MuSiQue authors list as needed to answer.
 - wands: Wayfair's own raters (Exact, Partial, Irrelevant); only Exact counts as right.
 - wands-match: a fixed rule over catalogue fields (product type and one attribute), no model.
+- wands-multi: Wayfair's raters again, per part of the shopping list; the score is per part.
 """
 
 from __future__ import annotations
@@ -127,6 +128,29 @@ class MatchProof:
         return [[t, got.count(t)] for t in self.match.targets]
 
 
+@dataclass
+class MultiProof:
+    q: Question
+    coverage_label = "part"
+
+    def rule(self) -> str:
+        parts = ", ".join(f"“{p}”" for p in self.q.parts)
+        return (f"★ right = Wayfair's own raters marked the product Exact for one part of the "
+                f"list: {parts}. A part is covered when at least one of its products is in the "
+                "top 10.")
+
+    def check(self, doc_id: str) -> dict[str, Any]:
+        for part, gold in self.q.parts.items():
+            if doc_id in gold:
+                return _result("right", f"Wayfair raters: Exact for “{part}”.", target=part)
+        return _result("wrong", "Wayfair raters did not mark it Exact for any part of the list.")
+
+    def coverage(self, doc_ids: list[str]) -> list[list[Any]]:
+        """[part, number right for that part] per part, so "10 desks, 0 dressers" shows up."""
+        got = [self.check(d)["target"] for d in doc_ids]
+        return [[p, got.count(p)] for p in self.q.parts]
+
+
 def wands_labels(folder: Path, refs: set[str]) -> dict[str, dict[str, str]]:
     """WANDS query id -> doc id -> raw rater label, for the given queries only."""
     out: dict[str, dict[str, str]] = {}
@@ -156,6 +180,8 @@ def load_proofs(questions: dict[str, Question], *, wands_folder: Path | None = N
             out[q.id] = MusiqueProof(q)
         elif q.set == "wands":
             out[q.id] = RatedProof(q, labels.get(q.ref, {}))
+        elif q.set == "wands-multi":
+            out[q.id] = MultiProof(q)
         else:
             out[q.id] = MatchProof(q, rules[q.ref], products)
     return out

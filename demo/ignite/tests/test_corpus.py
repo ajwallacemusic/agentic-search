@@ -37,11 +37,19 @@ def _wands(tmp_path):
     return folder, rules, labels
 
 
+def _multi(tmp_path):
+    path = tmp_path / "multi.yaml"
+    path.write_text(yaml.safe_dump([{"id": "m01", "parts": ["0", "1"],
+                                     "text": "I'm shopping for a few things: a; b.",
+                                     "gold": {"0": ["wands-2"], "1": ["wands-13"]}}]))
+    return path
+
+
 def _all(tmp_path, picks):
     path, _ = _musique(tmp_path)
     folder, rules, labels = _wands(tmp_path)
     return load_demo(musique_path=path, wands_folder=folder, match_path=rules, labels_path=labels,
-                     questions_path=_questions(tmp_path, picks))
+                     multi_path=_multi(tmp_path), questions_path=_questions(tmp_path, picks))
 
 
 def test_questions_come_from_the_musique_sample(tmp_path):
@@ -79,6 +87,19 @@ def test_match_question_gold_is_the_rule_labels(tmp_path):
     assert q.text == "I have the winkleman teak end table."
 
 
+def test_multi_question_gold_is_every_part_and_parts_are_named(tmp_path):
+    q = _all(tmp_path, [("shop", "wands-multi", "m01")])["wands"].questions["shop"]
+    assert (q.set, q.corpus, q.kind) == ("wands-multi", "wands", "multi")
+    assert q.text == "I'm shopping for a few things: a; b."
+    assert q.gold == ["wands-13", "wands-2"]
+    assert q.parts == {"rustic coffee table": ["wands-2"], "gray dresser": ["wands-13"]}
+
+
+def test_multi_question_not_in_the_file_fails(tmp_path):
+    with pytest.raises(ValueError, match="m99"):
+        _all(tmp_path, [("shop", "wands-multi", "m99")])
+
+
 def test_only_requested_corpora_load(tmp_path):
     path, _ = _musique(tmp_path)
     out = load_demo(corpora={"musique"}, musique_path=path, wands_folder=tmp_path / "missing",
@@ -95,6 +116,7 @@ def test_duplicate_question_id_fails(tmp_path):
 def test_corpus_of_reads_the_questions_file(tmp_path):
     path = _questions(tmp_path, [("hero", "musique", "x"), ("m", "wands-match", "match-01")])
     assert corpus_of("m", path) == "wands" and corpus_of("hero", path) == "musique"
+    assert corpus_of("s", _questions(tmp_path, [("s", "wands-multi", "m01")])) == "wands"
     with pytest.raises(KeyError):
         corpus_of("nope", path)
 

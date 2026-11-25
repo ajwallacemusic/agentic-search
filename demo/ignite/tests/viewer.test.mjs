@@ -9,8 +9,8 @@ const html = readFileSync(new URL("../viewer/index.html", import.meta.url), "utf
 const core = html.split("/* <core> */")[1].split("/* </core> */")[0];
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(core + "\n;globalThis.core = { SETS, optionsHtml, requestBody, TOOLS, laneNames, chipLabel, parseSse, initialState, reduce, notesFromTrace, parseJsonl, schedule, assignFiles, overtime, clockSeconds, questionText, replayable, stepsHtml, goldSummary, snippetText, answerHtml, goldLabel, goldShare, tilesHtml, verdictHtml, markText, proofHtml, coverageHtml, MODES, initialSwarm, reduceSwarm, swarmRowsHtml, swarmRequestBody, swarmTimeline, swarmPending };", ctx);
-const { SETS, optionsHtml, requestBody, TOOLS, laneNames, chipLabel, parseSse, initialState, reduce, notesFromTrace, parseJsonl, schedule, assignFiles, overtime, clockSeconds, questionText, replayable, stepsHtml, goldSummary, snippetText, answerHtml, goldLabel, goldShare, tilesHtml, verdictHtml, markText, proofHtml, coverageHtml, MODES, initialSwarm, reduceSwarm, swarmRowsHtml, swarmRequestBody, swarmTimeline, swarmPending } = ctx.core;
+vm.runInContext(core + "\n;globalThis.core = { SETS, optionsHtml, requestBody, TOOLS, laneNames, chipLabel, parseSse, initialState, reduce, notesFromTrace, parseJsonl, schedule, assignFiles, overtime, clockSeconds, questionText, replayable, stepsHtml, goldSummary, snippetText, answerHtml, goldLabel, goldShare, tilesHtml, verdictHtml, markText, proofHtml, coverageHtml, MODES, initialSwarm, reduceSwarm, swarmRowsHtml, swarmRequestBody, swarmTimeline, swarmPending, PARTS, partFor, partsCovered, scoreOf, swarmVerdictHtml };", ctx);
+const { SETS, optionsHtml, requestBody, TOOLS, laneNames, chipLabel, parseSse, initialState, reduce, notesFromTrace, parseJsonl, schedule, assignFiles, overtime, clockSeconds, questionText, replayable, stepsHtml, goldSummary, snippetText, answerHtml, goldLabel, goldShare, tilesHtml, verdictHtml, markText, proofHtml, coverageHtml, MODES, initialSwarm, reduceSwarm, swarmRowsHtml, swarmRequestBody, swarmTimeline, swarmPending, PARTS, partFor, partsCovered, scoreOf, swarmVerdictHtml } = ctx.core;
 
 const ev = (type, extra = {}) => ({ type, search_id: "s", seq: 0, turn: 0, at_ms: 0, ...extra });
 const frame = (e) => `id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`;
@@ -21,7 +21,7 @@ test("optionsHtml groups questions by set, in SETS order", () => {
     { id: "hero", text: "Who?", set: "musique" },
     { id: "w1", text: "gray sofa", set: "wands" },
   ]);
-  assert.deepEqual([...SETS.map((s) => s.id)], ["musique", "wands", "wands-match"]);
+  assert.deepEqual([...SETS.map((s) => s.id)], ["musique", "wands", "wands-match", "wands-multi"]);
   const groups = [...html.matchAll(/<optgroup label="([^"]+)">/g)].map((m) => m[1]);
   assert.deepEqual(groups, ["MuSiQue (multi-hop Wikipedia)", "WANDS (product search)", "WANDS match (our questions)"]);
   assert.ok(html.indexOf('value="hero"') < html.indexOf('value="w1"') && html.indexOf('value="w1"') < html.indexOf('value="m1"'));
@@ -532,4 +532,44 @@ test("swarmPending: replay waits only until done; no swarm file or a failed swar
   assert.equal(swarmPending(running, { inPlay: false, replay: true }), false);
   const failed = reduceSwarm(running, { type: "swarm_failed", error_type: "E", message: "m" });
   assert.equal(swarmPending(failed, { inPlay: true, replay: false }), false);
+});
+
+test("the demo has two parts plus all three lanes", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(PARTS.map((p) => [p.id, p.modes]))),
+    [["loop", ["retrieval", "harness"]], ["swarm", ["harness", "swarm"]], ["all", ["retrieval", "harness", "swarm"]]]);
+});
+
+test("shopping lists open part 2, every other set part 1", () => {
+  assert.equal(partFor({ set: "wands-multi" }), "swarm");
+  for (const set of ["musique", "wands", "wands-match"]) assert.equal(partFor({ set }), "loop");
+  assert.equal(partFor(null), "loop");
+});
+
+test("partsCovered counts the parts with at least one right result", () => {
+  const g = partsCovered({ coverage_label: "part", coverage: [["desk", 3], ["dresser", 0], ["kitchen", 1]] });
+  assert.equal(g.inTop, 2); assert.equal(g.total, 3); assert.equal(g.parts, true);
+  assert.equal(goldLabel(g), "2 of 3 parts covered");
+  assert.equal(goldShare(g), 2 / 3);
+  assert.equal(partsCovered({ coverage_label: "type", coverage: [["a", 1], ["b", 0]] }), null);
+  assert.equal(partsCovered(null), null);
+});
+
+test("scoreOf scores a shopping list by parts, everything else by gold in the top 10", () => {
+  const hits = [{ doc_id: "a" }, { doc_id: "b" }];
+  const plain = scoreOf({ hits, answer: null }, new Set(["a"]));
+  assert.equal(plain.inTop, 1); assert.ok(!plain.parts);
+  const parts = scoreOf({ hits, answer: { coverage_label: "part", coverage: [["x", 2], ["y", 0]] } }, new Set(["a", "b"]));
+  assert.equal(parts.inTop, 1); assert.equal(parts.total, 2); assert.ok(parts.parts);
+});
+
+test("swarmVerdictHtml compares the swarm with the agent loop", () => {
+  const h = { g: { inTop: 1, total: 3, parts: true }, seconds: 5, costUsd: 0.01 };
+  const s = { g: { inTop: 3, total: 3, parts: true }, seconds: 10, costUsd: 0.03 };
+  const html = swarmVerdictHtml(h, s);
+  assert.ok(html.includes("The swarm found more."));
+  assert.ok(html.includes("Swarm: 3 of 3 parts covered.") && html.includes("Harness: 1 of 3 parts covered."));
+  assert.ok(html.includes("The swarm took 2.0× the time and 3.0× the cost of the loop."));
+  assert.ok(swarmVerdictHtml(s, h).includes("The agent loop found more."));
+  assert.ok(swarmVerdictHtml(h, h).includes("A tie on the results."));
+  assert.equal(swarmVerdictHtml(null, s), "");
 });

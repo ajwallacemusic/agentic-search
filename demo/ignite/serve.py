@@ -153,7 +153,8 @@ def _proof(proofs: dict[str, Proof], qid: str, keys: list[str],
         checks[k] = {**proof.check(k.split(":", 1)[-1]), "title": title, "text": text[:4000]}
     coverage = getattr(proof, "coverage", None)
     return {"rule": proof.rule(), "checks": checks,
-            "coverage": coverage([k.split(":", 1)[-1] for k in keys]) if coverage else None}
+            "coverage": coverage([k.split(":", 1)[-1] for k in keys]) if coverage else None,
+            "coverage_label": getattr(proof, "coverage_label", "type")}
 
 
 def build_parser() -> argparse.ArgumentParser:
