@@ -26,7 +26,14 @@ from agentic_search.server import create_app
 from agentic_search.server.config import AuthConfig, ServiceConfig
 from agentic_search.server.sse import format_sse, wait_for_disconnect
 from demo.ignite.answer import answer_from, is_correct
-from demo.ignite.build import build_demo_harness, build_demo_swarm, load_config, make_client
+from demo.ignite.build import (
+    build_demo_harness,
+    build_demo_swarm,
+    build_hybrid_harness_for,
+    demo_embedder,
+    load_config,
+    make_client,
+)
 from demo.ignite.check import Proof, load_proofs
 from demo.ignite.corpus import Question, load_demo
 from demo.ignite.swarm import Swarm
@@ -170,8 +177,12 @@ def main() -> None:
     cfg = load_config()
     data = load_demo()
     profiles: dict[str, Harness] = {}
+    embedder = demo_embedder(cfg)
     for corpus, corpus_data in data.items():
-        profiles[PROFILE_OF[corpus]] = build_demo_harness(cfg, data=corpus_data)
+        profiles[PROFILE_OF[corpus]] = build_demo_harness(cfg, data=corpus_data, embedder=embedder)
+        # The plain-search lane: one hybrid search, no model (demo.ignite.hybrid).
+        profiles[f"{PROFILE_OF[corpus]}-hybrid"] = build_hybrid_harness_for(
+            cfg, corpus_data.documents, corpus_data.descriptions, embedder=embedder)
         if os.environ.get("TYPESAFE_API_KEY"):
             profiles[f"{PROFILE_OF[corpus]}-typesafe"] = build_demo_harness(
                 cfg, data=corpus_data, controller="typesafe")

@@ -177,6 +177,7 @@ test("assignFiles matches files by suffix", () => {
   assert.equal(got.retrieval, "r");
   assert.equal(got.harness, "h");
   assert.deepEqual([...got.meta.gold], ["msq-gold"]);
+  assert.equal(assignFiles([{ name: "x-hybrid.jsonl", text: "y" }]).retrieval, "y");
 });
 
 test("assignFiles works without meta", () => {
@@ -329,7 +330,7 @@ test("verdictHtml names the winner and the cost, and waits for both modes", () =
   const h = { g: { inTop: 10, total: 34 }, seconds: 44, costUsd: 0.06 };
   const html = verdictHtml(r, h);
   assert.ok(html.includes("The agent loop found more."));
-  assert.ok(html.includes("Harness: 10 of 10 results right.") && html.includes("One pass: 0 of 10 results right."));
+  assert.ok(html.includes("Harness: 10 of 10 results right.") && html.includes("Hybrid: 0 of 10 results right."));
   assert.ok(html.includes("2.8× the time") && html.includes("3.0× the cost"));
   assert.equal(verdictHtml(null, h), "");
   assert.ok(verdictHtml(h, h).includes("A tie"));

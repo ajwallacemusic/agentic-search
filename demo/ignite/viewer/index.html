@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Retrieval vs Harness vs Swarm</title>
+<title>Hybrid vs Harness vs Swarm</title>
 <link rel="icon" href="data:,">
 <style>
   /* Space Grotesk (SIL Open Font License), bundled so the demo needs no internet. */
@@ -212,7 +212,7 @@
   <div class="brand">
     <img src="egen-logo.png" alt="egen">
     <span class="sep"></span>
-    <h1><small>Agentic search</small><span id="title">One pass vs agent loop</span></h1>
+    <h1><small>Agentic search</small><span id="title">Hybrid search vs agent loop</span></h1>
   </div>
   <div id="live-bar">
     <label>Question <select id="q-select"></select></label>
@@ -231,20 +231,16 @@
 <div id="banner"></div>
 <div class="explain">
   <div class="card" id="card-retrieval">
-    <div class="eyebrow">Retrieval · one pass</div>
-    <h3>Plan once, search once, check once. Done.</h3>
-    <svg class="flow" viewBox="0 0 520 92" role="img" aria-label="Question, plan, search, check, top 10, once">
+    <div class="eyebrow">Hybrid search · no model</div>
+    <h3>Search the question once. Done.</h3>
+    <svg class="flow" viewBox="0 0 520 92" role="img" aria-label="Question, one hybrid search (keywords plus meaning), top 10">
       <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00368c"/></marker></defs>
-      <rect class="box" x="4" y="10" width="84" height="36" rx="8"/><text class="t" x="46" y="28">Question</text>
-      <line class="ln" x1="92" y1="28" x2="110" y2="28" marker-end="url(#ar1)"/>
-      <rect class="box" x="114" y="10" width="72" height="36" rx="8"/><text class="t" x="150" y="28">Plan</text>
-      <line class="ln" x1="190" y1="28" x2="208" y2="28" marker-end="url(#ar1)"/>
-      <rect class="box" x="212" y="10" width="80" height="36" rx="8"/><text class="t" x="252" y="28">Search</text>
-      <line class="ln" x1="296" y1="28" x2="314" y2="28" marker-end="url(#ar1)"/>
-      <rect class="box" x="318" y="10" width="76" height="36" rx="8"/><text class="t" x="356" y="28">Check</text>
-      <line class="ln" x1="398" y1="28" x2="416" y2="28" marker-end="url(#ar1)"/>
-      <rect class="box end" x="420" y="10" width="96" height="36" rx="8"/><text class="t end" x="468" y="28">Top 10</text>
-      <text class="note" x="260" y="80">same model, same tools, one turn · no second try</text>
+      <rect class="box" x="4" y="10" width="96" height="36" rx="8"/><text class="t" x="52" y="28">Question</text>
+      <line class="ln" x1="104" y1="28" x2="132" y2="28" marker-end="url(#ar1)"/>
+      <rect class="box" x="136" y="10" width="240" height="36" rx="8"/><text class="t" x="256" y="28">Keywords + meaning</text>
+      <line class="ln" x1="380" y1="28" x2="408" y2="28" marker-end="url(#ar1)"/>
+      <rect class="box end" x="412" y="10" width="104" height="36" rx="8"/><text class="t end" x="464" y="28">Top 10</text>
+      <text class="note" x="260" y="80">what most search runs today · no model, no second try</text>
     </svg>
   </div>
   <div class="card" id="card-harness">
@@ -293,7 +289,7 @@
   <div class="card why-card" id="why-loop">
     <div class="eyebrow">Why we care</div>
     <h3>Real questions take more than one step.</h3>
-    <p>Find a thing, <b>read a fact from it</b>, then search again <b>with that fact</b>. One pass never sees the fact, so it misses everything after step 1. The loop costs more time and money. It earns it when the question has steps.</p>
+    <p>Find a thing, <b>read a fact from it</b>, then search again <b>with that fact</b>. Plain search never sees the fact, so it misses everything after step 1. The loop costs more time and money. It earns it when the question has steps.</p>
   </div>
 </div>
 <div id="question-box">
@@ -449,12 +445,12 @@ function schedule(events, speed) {
   return events.map((ev) => ({ delayMs: (ev.at_ms - t0) / speed, ev }));
 }
 
-/** Sort picked files by name: *-retrieval.jsonl, *-harness.jsonl, *-swarm.jsonl and an optional
+/** Sort picked files by name: *-hybrid.jsonl (or an older *-retrieval.jsonl), *-harness.jsonl, *-swarm.jsonl and an optional
  *  *.meta.json. */
 function assignFiles(files) {
   const out = { retrieval: null, harness: null, swarm: null, meta: null };
   for (const f of files) {
-    if (f.name.endsWith("-retrieval.jsonl")) out.retrieval = f.text;
+    if (f.name.endsWith("-hybrid.jsonl") || f.name.endsWith("-retrieval.jsonl")) out.retrieval = f.text;
     else if (f.name.endsWith("-harness.jsonl")) out.harness = f.text;
     else if (f.name.endsWith("-swarm.jsonl")) out.swarm = f.text;
     else if (f.name.endsWith(".meta.json")) {
@@ -645,7 +641,7 @@ function times(a, b) {
 
 /** Who scored best of three: "The swarm found the most.", "X and Y tie for the most.", or a tie. */
 function bestOfThree(r, h, s) {
-  const named = [["One pass", goldShare(r.g)], ["the agent loop", goldShare(h.g)], ["the swarm", goldShare(s.g)]];
+  const named = [["Hybrid search", goldShare(r.g)], ["the agent loop", goldShare(h.g)], ["the swarm", goldShare(s.g)]];
   const top = Math.max(...named.map(([, x]) => x));
   const win = named.filter(([, x]) => x === top).map(([n]) => n);
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
@@ -662,15 +658,15 @@ function verdictHtml(r, h, s) {
   const rs = goldShare(r.g), hs = goldShare(h.g);
   const swarm = s && s.g ? s : null;
   const lead = swarm ? bestOfThree(r, h, swarm)
-    : hs > rs ? "The agent loop found more." : hs < rs ? "One pass found more." : "A tie on the results.";
+    : hs > rs ? "The agent loop found more." : hs < rs ? "Hybrid search found more." : "A tie on the results.";
   const t = times(h.seconds, r.seconds), c = times(h.costUsd, r.costUsd);
   let cost = t && c ? `The loop took ${t} the time and ${c} the cost.` : "";
   const clause = swarm ? ` Swarm: ${esc(goldLabel(swarm.g))}.` : "";
   if (swarm) {
     const st = times(swarm.seconds, r.seconds), sc = times(swarm.costUsd, r.costUsd);
-    if (st && sc) cost += `${cost ? " " : ""}The swarm took ${st} the time and ${sc} the cost of one pass.`;
+    if (st && sc) cost += `${cost ? " " : ""}The swarm took ${st} the time and ${sc} the cost of hybrid search.`;
   }
-  return `<div class="big">${esc(lead)} <span class="h">Harness: ${esc(goldLabel(h.g))}.</span> One pass: ${esc(goldLabel(r.g))}.${clause}</div>`
+  return `<div class="big">${esc(lead)} <span class="h">Harness: ${esc(goldLabel(h.g))}.</span> Hybrid: ${esc(goldLabel(r.g))}.${clause}</div>`
     + (cost ? `<div class="small">${esc(cost)}</div>` : "");
 }
 
@@ -687,18 +683,20 @@ function swarmVerdictHtml(h, s) {
 
 /** The POST body for one live run: each question runs on its own corpus's profile. */
 function requestBody(q, mode) {
-  return JSON.stringify({ profile: q.profile, question: q.text, mode, snapshot_k: 10, include_trace: true });
+  // The "retrieval" lane is the no-model hybrid baseline: its own profile, retrieval mode.
+  const profile = mode === "retrieval" ? `${q.profile}-hybrid` : q.profile;
+  return JSON.stringify({ profile, question: q.text, mode, snapshot_k: 10, include_trace: true });
 }
 
 // ---- swarm lane: split the question, one harness agent per part, merge the lists (RRF) ----
 const MODES = ["retrieval", "harness", "swarm"];
 /** The talk's two parts, each with its own lanes; "all" is the old three-lane view. */
 const PARTS = [
-  { id: "loop", label: "Part 1 · One pass vs agent loop", modes: ["retrieval", "harness"] },
+  { id: "loop", label: "Part 1 · Hybrid search vs agent loop", modes: ["retrieval", "harness"] },
   { id: "swarm", label: "Part 2 · Agent loop vs swarm", modes: ["harness", "swarm"] },
   { id: "all", label: "All three", modes: MODES },
 ];
-/** The part a question belongs to: shopping lists show the swarm, the rest one pass vs loop. */
+/** The part a question belongs to: shopping lists show the swarm, the rest hybrid search vs loop. */
 function partFor(q) {
   return q && q.set === "wands-multi" ? "swarm" : "loop";
 }
@@ -791,9 +789,9 @@ function swarmRequestBody(q) {
 }
 /* </core> */
 
-const TITLES = { retrieval: "Retrieval · one pass", harness: "Harness · agent loop", swarm: "Swarm · agents in parallel" };
+const TITLES = { retrieval: "Hybrid search · no model", harness: "Harness · agent loop", swarm: "Swarm · agents in parallel" };
 const ICONS = { retrieval: "→", harness: "↻", swarm: "⇉" };
-const TAGS = { retrieval: "Plans its searches, runs them, checks the results. One turn, no second try.",
+const TAGS = { retrieval: "One keyword + meaning search of the question. No model, no second try.",
                harness: "Makes a plan, searches, checks the results, notes facts, goes again.",
                swarm: "Splits the question, runs one agent loop per part at once, merges their lists." };
 const REDUCERS = { retrieval: reduce, harness: reduce, swarm: reduceSwarm };
@@ -846,7 +844,7 @@ function applyPart() {
   $("why-swarm").hidden = view.part !== "swarm";
   document.querySelector("main").className = `cols-${modes.length}`;
   document.querySelector(".explain").classList.toggle("cols-2", modes.length === 2);
-  $("title").textContent = { loop: "One pass vs agent loop", swarm: "Agent loop vs swarm", all: "One pass vs agent loop vs swarm" }[view.part];
+  $("title").textContent = { loop: "Hybrid search vs agent loop", swarm: "Agent loop vs swarm", all: "Hybrid search vs agent loop vs swarm" }[view.part];
   $("part-select").value = view.part;
 }
 
@@ -960,8 +958,8 @@ function render(mode) {
   const maxTurn = Math.max(0, s.turn, ...s.calls.map((c) => c.turn));
   const turns = [...Array(maxTurn + 1).keys()];
   const phaseIdx = PHASES.indexOf(s.phase);
-  // Retrieval stops after judge: it never reaches decide, so it gets no decide pill.
-  const phases = PHASES.filter((p) => mode === "harness" || p !== "decide").map((p, i) => {
+  // The hybrid lane has no model: it only queries. The loop shows every phase.
+  const phases = PHASES.filter((p) => mode === "harness" || p === "query").map((p, i) => {
     const cls = p === s.phase ? "on" : (s.done || (phaseIdx >= 0 && i < phaseIdx)) ? "done" : "";
     return `<span class="phase ${cls}">${p}</span>`;
   }).join(" → ") + (mode === "harness" ? `<span class="loopmark">↺ until done</span>` : "");
@@ -1148,7 +1146,7 @@ function enterReplay() {
   $("replay-bar").style.display = "flex";
   $("switch").style.display = "none";
   banner("Replay: a saved run, played back with its original timing.");
-  $("question").textContent = "Load the -retrieval.jsonl, -harness.jsonl and -swarm.jsonl files of one run (and its .meta.json).";
+  $("question").textContent = "Load the -hybrid.jsonl, -harness.jsonl and -swarm.jsonl files of one run (and its .meta.json).";
   reset();
 }
 
@@ -1157,7 +1155,7 @@ async function loadFiles(fileList) {
     const files = await Promise.all([...fileList].map(async (f) => ({ name: f.name, text: await f.text() })));
     const got = assignFiles(files);
     if (!replayable(got)) {
-      banner("Pick the files of one run: *-retrieval.jsonl, *-harness.jsonl and/or *-swarm.jsonl (plus .meta.json).");
+      banner("Pick the files of one run: *-hybrid.jsonl, *-harness.jsonl and/or *-swarm.jsonl (plus .meta.json).");
       return;
     }
     player.runs = { retrieval: got.retrieval ? parseJsonl(got.retrieval) : [],

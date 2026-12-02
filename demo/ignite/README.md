@@ -1,7 +1,8 @@
-# Ignite demo: retrieval vs harness vs swarm, live
+# Ignite demo: hybrid search vs harness vs swarm, live
 
-One question, one corpus, one pair of models, three modes. **Retrieval** plans one pass and ranks
-what it finds. **Harness** runs the full loop: plan → query → judge → decide, and goes again when
+One question, one corpus, one pair of models, three modes. **Hybrid search** is the plain-search
+baseline: one BM25 + embedding search of the question text, no model (`hybrid.py`; since
+2026-12-02, replacing the old one-pass `retrieval` lane). **Harness** runs the full loop: plan → query → judge → decide, and goes again when
 it does not have enough. **Swarm** splits the question into parts with one planner call, runs one
 harness agent per part at the same time (up to 4, the harness budget divided between them), and
 merges their lists (RRF). The viewer shows all three side by side as they run: which tools the
@@ -13,14 +14,15 @@ Talk: "Will the Real Agentic Search Please Stand Up?" (Egen Ignite). Specs:
 `docs/superpowers/specs/2026-10-30-ignite-wands-design.md`,
 `docs/superpowers/specs/2026-11-19-ignite-swarm-design.md`.
 
-## The story (2026-11-25)
+## The story (2026-12-02)
 
 1. **What agentic search is, and what it is not.** A loop: plan, search, judge the results,
    decide whether to go again. Not one search, and not an LLM rewriting the query once (that is
    still one pass).
-2. **Agentic vs one pass (demo part 1, live: retrieval vs harness).** The loop wins when the
-   question has steps: MuSiQue multi-hop (`hero`) and WANDS match (`match-hero`). It does not help
-   plain product search (`awning`): use the least agentic setting that works.
+2. **Agentic vs plain search (demo part 1, live: hybrid vs harness).** The loop beats plain
+   hybrid search on every set, by a lot when the question has steps: MuSiQue multi-hop (`hero`)
+   and WANDS match (`match-hero`). On plain product search (`awning`) the gain is small (nDCG@10
+   0.777 → 0.832) and costs 6 s instead of 0.1 s: use the least agentic setting that works.
 3. **Tuning it, by task.**
    - **Decision model as the judge** (chart): the same loop with Gemini Decision 1 instead of a
      general LLM judge scores higher on 3 of 4 sets and is faster and cheaper on all 4.
@@ -29,7 +31,7 @@ Talk: "Will the Real Agentic Search Please Stand Up?" (Egen Ignite). Specs:
    - **Swarm** (demo part 2, live: harness vs swarm): on shopping lists whose parts do not depend
      on each other (`shop-hero`), the swarm covers more parts; on chains it falls apart.
 
-The viewer's **Show** picker switches parts: part 1 shows one pass and the loop, part 2 the loop
+The viewer's **Show** picker switches parts: part 1 shows hybrid search and the loop, part 2 the loop
 and the swarm, and "All three" is the earlier three-lane view. Picking a shopping-list question
 opens part 2 by itself.
 
@@ -265,7 +267,7 @@ harness's 6–12 calls and $0.01–0.03 (2026-11-25).
 uv run python -m demo.ignite.run_side_by_side --question hero         # terminal trace + summary (all three modes)
 uv run python -m demo.ignite.run_side_by_side --question match-hero   # WANDS match hero
 uv run python -m demo.ignite.run_side_by_side --question hero --save  # also writes runs/<stamp>-hero-*.jsonl
-uv run python -m demo.ignite.run_side_by_side --question hero --modes retrieval,harness  # skip the swarm
+uv run python -m demo.ignite.run_side_by_side --question hero --modes hybrid,harness  # skip the swarm
 uv run python -m demo.ignite.serve                           # http://127.0.0.1:8765/ (viewer + API)
 uv run pytest demo/ignite/tests -q                           # demo tests (offline; needs node)
 ```
@@ -283,7 +285,7 @@ is set (the viewer itself runs the `ignite` and `ignite-wands` profiles).
 `viewer/index.html`, one file, no build step, no network calls except to `serve.py`.
 
 - **Live:** open `http://127.0.0.1:8765/`, pick a question (grouped by set), press **Run**. The
-  lanes of the current part start at the same time. **Show** picks the part: "Part 1 · One pass
+  lanes of the current part start at the same time. **Show** picks the part: "Part 1 · Hybrid search
   vs agent loop", "Part 2 · Agent loop vs swarm" or "All three". A shopping-list question opens
   part 2; switching parts stops a live run (or rewinds a replay). Shopping lists score as parts
   covered ("3 of 4 parts covered"), with right results per part under the score.
@@ -309,7 +311,7 @@ is set (the viewer itself runs the `ignite` and `ignite-wands` profiles).
   also shows right results per target type, so "9 faucets, 0 towel bars" is visible. Needs `serve`.
 - **Replay:** press **Switch to replay** (or open `viewer/index.html` straight from Finder; no
   server or internet needed). Pick the files of one saved run:
-  `<stamp>-<id>-retrieval.jsonl`, `<stamp>-<id>-harness.jsonl`, `<stamp>-<id>-swarm.jsonl` and
+  `<stamp>-<id>-hybrid.jsonl` (older runs: `-retrieval.jsonl`), `<stamp>-<id>-harness.jsonl`, `<stamp>-<id>-swarm.jsonl` and
   `<stamp>-<id>.meta.json`. Runs saved before 2026-11-19 have no swarm file; the swarm column
   then has nothing to play.
   Press **Play**. Speed 1×/2×/4×, **Pause**, **Replay again**. Gold docs get ★ gold in replay
@@ -319,24 +321,25 @@ is set (the viewer itself runs the `ignite` and `ignite-wands` profiles).
 
 All numbers: Hydrogen planner, Decision 1 judge, step tracking on, stop-when-done on, project
 `ajw-sandbox-497707`, one run per question, seed 7, a 120 s budget for every mode, evals run one
-at a time, 2026-11-25 (`tuning-log.md` round 17).
+at a time, 2026-11-25 (`tuning-log.md` round 17). The `hybrid` column is from 2026-12-02 (round
+18), on the same samples.
 
-| set | what it tests | sample | metric | bm25 | retrieval | harness | swarm | SID-2 Swarm |
-|---|---|---|---|---|---|---|---|---|
-| MuSiQue (multi-hop Wikipedia) | does the loop chase hops? | 60 questions (20 each 2/3/4-hop), 5,000 paragraphs | recall@10 | 0.468 | 0.726 | **0.922** | 0.690 | 0.901 |
-| WANDS (Wayfair product search) | does the loop help plain ranking? | 60 queries, 42,994 products | nDCG@10 | 0.715 | 0.825 | **0.832** | 0.805 | 0.804 |
-| WANDS match (ours) | does the loop help when a step needs a fact read on the way? | 20 questions, same catalogue | P@10 | 0.015 | 0.000 | **0.620** | 0.140 | 0.570 |
-| WANDS multi (eval only) | does a swarm help when parts are independent? | 20 tasks, same catalogue | part coverage@10 | — | 0.600 | 0.600 | **0.804** | 0.667 |
+| set | what it tests | sample | metric | hybrid (no model) | harness | swarm | SID-2 Swarm |
+|---|---|---|---|---|---|---|---|
+| MuSiQue (multi-hop Wikipedia) | does the loop chase hops? | 60 questions (20 each 2/3/4-hop), 5,000 paragraphs | recall@10 | 0.535 | **0.922** | 0.690 | 0.901 |
+| WANDS (Wayfair product search) | does the loop help plain ranking? | 60 queries, 42,994 products | nDCG@10 | 0.777 | **0.832** | 0.805 | 0.804 |
+| WANDS match (ours) | does the loop help when a step needs a fact read on the way? | 20 questions, same catalogue | P@10 | 0.005 | **0.620** | 0.140 | 0.570 |
+| WANDS multi (eval only) | does a swarm help when parts are independent? | 20 tasks, same catalogue | part coverage@10 | 0.367 | 0.600 | **0.804** | 0.667 |
 
-Average cost and time per question (retrieval / harness / swarm / SID-2 Swarm). SID cost is the
-driver's estimate scaled to the dashboard (×1.29):
+Average cost and time per question (hybrid / harness / swarm / SID-2 Swarm). Hybrid calls no
+model. SID cost is the driver's estimate scaled to the dashboard (×1.29):
 
 | set | cost | seconds | tool calls |
 |---|---|---|---|
-| MuSiQue | $0.007 / $0.024 / $0.045 / ~$0.079 | 4 / 12 / 11 / 12 | 3.8 / 11.5 / 20.9 / 37.4 |
-| WANDS | $0.008 / $0.010 / $0.039 / ~$0.069 | 4 / 6 / 9 / 11 | 4.7 / 5.8 / 19.4 / 32.3 |
-| WANDS match | $0.006 / $0.031 / $0.030 / ~$0.077 | 3 / 22 / 9 / 14 | 2.2 / 11.7 / 13.4 / 33.2 |
-| WANDS multi | $0.010 / $0.010 / $0.033 / ~$0.079 | 5 / 5 / 9 / 14 | 5.9 / 5.9 / 17.1 / 42.3 |
+| MuSiQue | $0 / $0.024 / $0.045 / ~$0.079 | 0.1 / 12 / 11 / 12 | 1 / 11.5 / 20.9 / 37.4 |
+| WANDS | $0 / $0.010 / $0.039 / ~$0.069 | 0.1 / 6 / 9 / 11 | 1 / 5.8 / 19.4 / 32.3 |
+| WANDS match | $0 / $0.031 / $0.030 / ~$0.077 | 0.3 / 22 / 9 / 14 | 1 / 11.7 / 13.4 / 33.2 |
+| WANDS multi | $0 / $0.010 / $0.033 / ~$0.079 | 0.3 / 5 / 9 / 14 | 1 / 5.9 / 17.1 / 42.3 |
 
 - **Models:** Hydrogen + Decision 1 against the old Argon + flash-lite (2026-11-19): WANDS match
   harness P@10 0.620 vs 0.515 at half the cost ($0.031 vs $0.064) and half the time (22 s vs
@@ -344,22 +347,26 @@ driver's estimate scaled to the dashboard (×1.29):
 - **Judge:** the same harness with flash-lite as judge (`harness-flashlite`) scores lower on three
   of four sets (MuSiQue recall@10 0.828, WANDS nDCG@10 0.806, WANDS match P@10 0.535) and is
   slower and dearer on all four.
-- **MuSiQue:** 4-hop recall@10 harness 0.825, retrieval 0.637, swarm 0.662, SID 0.838. Harness
-  about 3.6× the cost of retrieval.
-- **WANDS:** harness +0.007 nDCG@10 over retrieval for about 1.2× the cost (1.2 turns, 6 s vs
-  4 s). Call it a tie.
-- **WANDS match:** harness P@10 by attribute: wood tone 0.714, color 0.514, style 0.633;
-  retrieval 0.000 on all three. Harness about 5× the cost of retrieval. Quote the average, not
-  only the hero.
-- **Our swarm loses on chains.** Below the harness on all three stage sets, below one pass on
-  MuSiQue and WANDS, and far below the harness on WANDS match (P@10 0.140: wood tone 0.214, color
-  0.157, style 0.033). It costs about 1.9× the harness on MuSiQue and 3.9× on WANDS. The split
-  cannot know what step 1 will find (the anchor's wood tone, the next hop's name), so the agents
-  search for the wrong thing at the same time. It wins on independent parts (WANDS multi).
+- **MuSiQue:** 4-hop recall@10 harness 0.825, hybrid 0.438, swarm 0.662, SID 0.838.
+- **WANDS:** harness +0.055 nDCG@10 over hybrid (0.832 vs 0.777), for $0.010 and 6 s against $0
+  and 0.1 s. Most of that gain is from putting a model in front at all: the old one-pass
+  `retrieval` mode (one model turn) already got 0.825. Extra turns add almost nothing here.
+- **WANDS match:** harness P@10 by attribute: wood tone 0.714, color 0.514, style 0.633; hybrid
+  0.014, 0.000, 0.000. Quote the average, not only the hero.
+- **Our swarm loses on chains.** Above hybrid on every set, but below the harness on all three
+  stage sets, far below on WANDS match (P@10 0.140: wood tone 0.214, color 0.157, style 0.033).
+  It costs about 1.9× the harness on MuSiQue and 3.9× on WANDS. The split cannot know what step 1
+  will find (the anchor's wood tone, the next hop's name), so the agents search for the wrong
+  thing at the same time. It wins on independent parts (WANDS multi).
 - **SID-2 Swarm** (trained for swarm search) does not have that problem: it ties the harness on
   the chain sets. It does not beat our swarm on independent parts, and it costs 2.5–8× the harness.
-- Time: the harness takes about 12–22 s per chain question and 6 s on plain WANDS, against about
-  3–4 s for retrieval.
+- **WANDS multi:** hybrid (0.367) is below bm25 (0.412): one embedding of a whole shopping list
+  blurs its parts together.
+
+Stage runs against the new baseline (rehearsal 2026-12-02, hybrid vs harness, 2 runs each,
+saved in `runs/20261202-*`): `hero` harness 4/4 both runs, 16–20 s, about $0.03, hybrid 1/4,
+0.1 s; `match-hero` harness 10 of 10 both runs, 17–24 s, about $0.03, hybrid 0; `awning` (1 run) a
+tie, both 10 of 10, harness 6 s and $0.007, hybrid 0.1 s and $0.
 
 Hero runs (rehearsal 2026-11-25, Hydrogen + Decision 1, 120 s budget, all four modes, saved in
 `runs/`):
@@ -388,6 +395,8 @@ uv run python -m demo.ignite.public.eval_public --dataset musique --modes bm25,r
 uv run python -m demo.ignite.public.eval_public --dataset wands --modes bm25,retrieval,harness,harness-flashlite,swarm        # --n 60
 uv run python -m demo.ignite.public.eval_public --dataset wands-match --modes bm25,retrieval,harness,harness-flashlite,swarm  # all 20 rules
 uv run python -m demo.ignite.public.eval_public --dataset wands-multi --modes retrieval,harness,harness-flashlite,swarm,swarm-4x
+# the plain-search baseline only (no model, $0, a few minutes):
+uv run python -m demo.ignite.public.eval_public --dataset musique --modes bm25,hybrid --out /tmp/hybrid-musique.md
 ```
 
 `harness-flashlite` is an eval-only judge control: the same harness with the earlier judge

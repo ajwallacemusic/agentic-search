@@ -17,6 +17,7 @@ from agentic_search.eval.runner import EvalReport
 from demo.ignite.build import (
     build_demo_swarm,
     build_harness_for,
+    build_hybrid_harness_for,
     build_sid_harness_for,
     load_config,
 )
@@ -91,6 +92,8 @@ def _harness_for(sample: PublicSample) -> Callable[[str], Harness | Swarm]:
         if mode == "bm25":
             return bm25_harness_for(docs, descriptions)
         cfg = judge_variant_cfg(load_config(), mode)
+        if mode == "hybrid":
+            return build_hybrid_harness_for(cfg, docs, descriptions)
         if mode == "sid-swarm":
             return build_sid_harness_for(cfg, docs, descriptions)
         if mode == "swarm-4x":  # eval-only control: 4x tool calls and cost, 4 turns per agent

@@ -126,6 +126,24 @@ def _embedder(cfg: dict[str, Any], ctx: BuildContext) -> Embedder:
         return build("embedder", cfg["fallback_embedder"], ctx)
 
 
+def demo_embedder(cfg: dict[str, Any]) -> Embedder:
+    """The demo's embedder from `cfg`, with the on-disk vector cache when one is configured."""
+    embedder = _embedder(cfg, BuildContext(base_dir=CONFIG_PATH.parent))
+    if cfg.get("embedding_cache"):
+        embedder = CachedEmbedder(embedder, CONFIG_PATH.parent / cfg["embedding_cache"])
+    return embedder
+
+
+def build_hybrid_harness_for(cfg: dict[str, Any], docs: dict[str, list[Document]],
+                             descriptions: dict[str, str], *,
+                             embedder: Embedder | None = None) -> Harness:
+    """The no-model baseline over `docs`: one hybrid search per source, same embedder and
+    budget as the other modes (`demo.ignite.hybrid`)."""
+    from demo.ignite.hybrid import hybrid_harness_for
+
+    return hybrid_harness_for(docs, descriptions, embedder or demo_embedder(cfg), cfg["budget"])
+
+
 def build_demo_harness(cfg: dict[str, Any], *,
                        controller: Literal["heuristic", "typesafe"] = "heuristic",
                        data: DemoData, driver: Any = None, analyzer: Any = None,
@@ -151,9 +169,7 @@ def build_harness_for(cfg: dict[str, Any], docs: dict[str, list[Document]],
         analyzer = analyzer or make_judge(cfg.get("judge"), client)
     decider = build("decider", cfg["typesafe"], ctx) if controller == "typesafe" else None
     if embedder is None:
-        embedder = _embedder(cfg, ctx)
-        if cfg.get("embedding_cache"):
-            embedder = CachedEmbedder(embedder, CONFIG_PATH.parent / cfg["embedding_cache"])
+        embedder = demo_embedder(cfg)
     backends = [FilesBackend.from_documents(source, source_docs, embedder=embedder,
                                             collection=source, description=descriptions[source])
                 for source, source_docs in docs.items()]

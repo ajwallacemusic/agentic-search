@@ -446,3 +446,37 @@ re-run (Google), about $12.0 SID eval (SID credit).
 **SID cost check.** Dashboard: $12.31 total for the workspace, $0.35 of it before the eval, so
 the eval cost about $11.96. The driver estimated $9.29, which is 22% low. `est_cost_per_action`
 goes from 0.00103 to 0.00133, so real cost per question is about 1.3x the table: ~$0.07-0.08.
+
+## Round 18: plain hybrid search replaces "one pass" as the baseline (2026-12-02)
+
+**Why.** The old baseline, `retrieval`, already put the planner model in front: it planned its
+searches, ran them and judged the results, all in one turn. On most sets it ran about as fast as
+the agent loop, because the loop often stops after one turn too. So the deck's "one pass vs agent"
+comparison was really "agent with one turn vs agent". The new baseline is what most search runs
+today: one hybrid search of the question text (BM25 + bge-small embeddings, fused by rank), no
+model at all (`demo/ignite/hybrid.py`, eval mode `hybrid`, viewer lane 1).
+
+**Run.** `eval_public --modes bm25,hybrid` on all four sets, same samples and seeds as Round 17.
+No model calls, so $0. The bm25 rows match Round 17 exactly (0.468, 0.715, 0.015), so the samples
+are the same. The other modes were not re-run; their numbers are Round 17's.
+
+| set (metric) | bm25 | **hybrid** | retrieval (old baseline) | harness | swarm | SID-2 Swarm |
+|---|---|---|---|---|---|---|
+| MuSiQue (recall@10) | 0.468 | **0.535** | 0.726 | 0.922 | 0.690 | 0.901 |
+| MuSiQue 4-hop (recall@10) | 0.388 | **0.438** | 0.637 | 0.825 | | |
+| WANDS (nDCG@10) | 0.715 | **0.777** | 0.825 | 0.832 | 0.805 | 0.804 |
+| WANDS match (P@10) | 0.015 | **0.005** | 0.000 | 0.620 | 0.140 | 0.570 |
+| WANDS multi (part coverage@10) | 0.412 | **0.367** | 0.600 | 0.600 | 0.804 | 0.667 |
+
+Hybrid costs $0 and takes 0.1–0.3 s a question.
+
+**What changes in the story.**
+- The agent loop now beats the baseline on all four sets. The gaps: MuSiQue +0.39, WANDS +0.06,
+  WANDS match +0.62, WANDS multi +0.23.
+- WANDS (plain product search) is still the "small gain" case: +0.06 nDCG for $0.010 and 6 s
+  against $0 and 0.1 s. Most of that gain comes from putting a model in front at all: one model
+  pass (old `retrieval`) already got 0.825. The loop's extra turns add almost nothing there.
+- Our swarm is now above the baseline on every set. It is still below the loop on chains
+  (MuSiQue, WANDS match), for the same reason as before.
+- On WANDS multi, hybrid is below bm25 (0.367 against 0.412). Embedding a whole shopping list as
+  one vector blurs its parts together.

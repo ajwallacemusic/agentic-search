@@ -10,6 +10,7 @@ Source files (SHA-256): `product.csv` d993926254572e6eba96c8fd87cc549a17fb91ad37
 
 | mode | part coverage@10 | part recall@30 | nDCG@10 | avg cost | avg seconds | avg tool calls | n | errors |
 |---|---|---|---|---|---|---|---|---|
+| hybrid | 0.367 | 0.227 | 0.566 | $0.0000 | 0.3 | 1.0 | 20 | 0 |
 | retrieval | 0.600 | 0.582 | 0.871 | $0.0100 | 5.4 | 5.9 | 20 | 0 |
 | harness | 0.600 | 0.602 | 0.873 | $0.0101 | 5.4 | 5.9 | 20 | 0 |
 | harness-flashlite | 0.625 | 0.573 | 0.845 | $0.0261 | 21.4 | 10.5 | 20 | 0 |
@@ -27,6 +28,7 @@ The swarm works here: swarm part coverage@10 0.804 vs harness 0.600 (gap +0.204)
 
 | mode | nDCG@10 | P@10 | recall@10 | MRR | avg turns | avg tool calls | avg cost | avg seconds | n | errors |
 |---|---|---|---|---|---|---|---|---|---|---|
+| hybrid | 0.566 | 0.705 | 0.008 | 0.858 | 1.0 | 1.0 | $0.0000 | 0.3 | 20 | 0 |
 | retrieval | 0.871 | 0.935 | 0.011 | 1.000 | 1.0 | 5.9 | $0.0100 | 5.4 | 20 | 0 |
 | harness | 0.873 | 0.940 | 0.011 | 0.950 | 1.0 | 5.9 | $0.0101 | 5.4 | 20 | 0 |
 | harness-flashlite | 0.845 | 0.945 | 0.011 | 1.000 | 1.8 | 10.5 | $0.0261 | 21.4 | 20 | 0 |
@@ -34,7 +36,7 @@ The swarm works here: swarm part coverage@10 0.804 vs harness 0.600 (gap +0.204)
 | swarm-4x | 0.809 | 0.925 | 0.011 | 0.950 | 1.4 | 18.4 | $0.0338 | 9.5 | 20 | 0 |
 | sid-swarm | 0.812 | 0.915 | 0.011 | 0.942 | 0.0 | 42.3 | $0.0615 | 13.6 | 20 | 0 |
 
-`bm25`: one BM25 search with the question text, no model. `retrieval` and `harness` use the same planner, judge and settings as the Ignite demo (`config.yaml`). `swarm`: one planner call splits the question; up to 4 harness agents run at the same time on the parts with the harness budget divided between them; RRF merges their lists.
+`bm25`: one BM25 search with the question text, no model. `hybrid`: one hybrid search with the question text (BM25 + bge-small embeddings, fused by rank), no model. It is the plain-search baseline the deck compares the agent loop with (added 2026-12-02; the other rows are from the 2026-11-25 run). `retrieval` and `harness` use the same planner, judge and settings as the Ignite demo (`config.yaml`). `swarm`: one planner call splits the question; up to 4 harness agents run at the same time on the parts with the harness budget divided between them; RRF merges their lists.
 
 `swarm` ran one query at a time (concurrency 1; its agents already run in parallel) while the other modes ran two at a time, so its seconds are not directly comparable.
 

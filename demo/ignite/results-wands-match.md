@@ -11,6 +11,7 @@ Source files (SHA-256): `product.csv` d993926254572e6eba96c8fd87cc549a17fb91ad37
 | mode | nDCG@10 | P@10 | recall@10 | MRR | avg turns | avg tool calls | avg cost | avg seconds | n | errors |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bm25 | 0.032 | 0.043 | 0.002 | 0.040 | 1.0 | 1.0 | $0.0000 | 0.3 | 7 | 0 |
+| hybrid | 0.024 | 0.014 | 0.029 | 0.060 | 1.0 | 1.0 | $0.0000 | 0.3 | 7 | 0 |
 | retrieval | 0.000 | 0.000 | 0.000 | 0.000 | 1.0 | 2.1 | $0.0063 | 3.4 | 7 | 0 |
 | harness | 0.753 | 0.714 | 0.271 | 0.893 | 3.9 | 11.3 | $0.0313 | 15.7 | 7 | 0 |
 | harness-flashlite | 0.866 | 0.814 | 0.329 | 0.929 | 4.0 | 11.0 | $0.0421 | 25.2 | 7 | 0 |
@@ -22,6 +23,7 @@ Source files (SHA-256): `product.csv` d993926254572e6eba96c8fd87cc549a17fb91ad37
 | mode | nDCG@10 | P@10 | recall@10 | MRR | avg turns | avg tool calls | avg cost | avg seconds | n | errors |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bm25 | 0.000 | 0.000 | 0.000 | 0.000 | 1.0 | 1.0 | $0.0000 | 0.2 | 7 | 0 |
+| hybrid | 0.000 | 0.000 | 0.000 | 0.013 | 1.0 | 1.0 | $0.0000 | 0.3 | 7 | 0 |
 | retrieval | 0.000 | 0.000 | 0.000 | 0.000 | 1.0 | 2.4 | $0.0064 | 2.9 | 7 | 0 |
 | harness | 0.567 | 0.514 | 0.449 | 0.627 | 3.9 | 11.6 | $0.0298 | 14.1 | 7 | 0 |
 | harness-flashlite | 0.369 | 0.329 | 0.295 | 0.579 | 4.0 | 13.7 | $0.0459 | 28.8 | 7 | 0 |
@@ -33,6 +35,7 @@ Source files (SHA-256): `product.csv` d993926254572e6eba96c8fd87cc549a17fb91ad37
 | mode | nDCG@10 | P@10 | recall@10 | MRR | avg turns | avg tool calls | avg cost | avg seconds | n | errors |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bm25 | 0.000 | 0.000 | 0.000 | 0.022 | 1.0 | 1.0 | $0.0000 | 0.3 | 6 | 0 |
+| hybrid | 0.000 | 0.000 | 0.000 | 0.020 | 1.0 | 1.0 | $0.0000 | 0.3 | 6 | 0 |
 | retrieval | 0.000 | 0.000 | 0.000 | 0.000 | 1.0 | 2.2 | $0.0060 | 2.9 | 6 | 0 |
 | harness | 0.687 | 0.633 | 0.257 | 0.852 | 4.0 | 12.3 | $0.0317 | 38.3 | 6 | 0 |
 | harness-flashlite | 0.529 | 0.450 | 0.251 | 0.778 | 4.0 | 11.0 | $0.0398 | 26.4 | 6 | 0 |
@@ -44,13 +47,14 @@ Source files (SHA-256): `product.csv` d993926254572e6eba96c8fd87cc549a17fb91ad37
 | mode | nDCG@10 | P@10 | recall@10 | MRR | avg turns | avg tool calls | avg cost | avg seconds | n | errors |
 |---|---|---|---|---|---|---|---|---|---|---|
 | bm25 | 0.011 | 0.015 | 0.001 | 0.021 | 1.0 | 1.0 | $0.0000 | 0.3 | 20 | 0 |
+| hybrid | 0.008 | 0.005 | 0.010 | 0.031 | 1.0 | 1.0 | $0.0000 | 0.3 | 20 | 0 |
 | retrieval | 0.000 | 0.000 | 0.000 | 0.000 | 1.0 | 2.2 | $0.0062 | 3.1 | 20 | 0 |
 | harness | 0.668 | 0.620 | 0.329 | 0.788 | 3.9 | 11.7 | $0.0309 | 21.9 | 20 | 0 |
 | harness-flashlite | 0.591 | 0.535 | 0.294 | 0.761 | 4.0 | 11.9 | $0.0427 | 26.8 | 20 | 0 |
 | swarm | 0.152 | 0.140 | 0.097 | 0.292 | 1.6 | 13.4 | $0.0302 | 9.0 | 20 | 0 |
 | sid-swarm | 0.640 | 0.570 | 0.353 | 0.798 | 0.0 | 33.2 | $0.0598 | 13.7 | 20 | 0 |
 
-`bm25`: one BM25 search with the question text, no model. `retrieval` and `harness` use the same planner, judge and settings as the Ignite demo (`config.yaml`). `swarm`: one planner call splits the question; up to 4 harness agents run at the same time on the parts with the harness budget divided between them; RRF merges their lists.
+`bm25`: one BM25 search with the question text, no model. `hybrid`: one hybrid search with the question text (BM25 + bge-small embeddings, fused by rank), no model. It is the plain-search baseline the deck compares the agent loop with (added 2026-12-02; the other rows are from the 2026-11-25 run). `retrieval` and `harness` use the same planner, judge and settings as the Ignite demo (`config.yaml`). `swarm`: one planner call splits the question; up to 4 harness agents run at the same time on the parts with the harness budget divided between them; RRF merges their lists.
 
 `swarm` ran one query at a time (concurrency 1; its agents already run in parallel) while the other modes ran two at a time, so its seconds are not directly comparable.
 

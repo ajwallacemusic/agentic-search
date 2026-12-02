@@ -98,7 +98,7 @@ def part_recall(ranked: list[str], parts: dict[str, list[str]], k: int = 30) -> 
 # Eval-only modes that run as another library mode: bm25 is a retrieval run with a BM25-only
 # harness; harness-flashlite is the harness with the earlier judge (config `judge_baseline`);
 # sid-swarm is model mode with SID-2 Swarm as the driver (`sid_swarm.py`).
-RUN_MODE = {"bm25": "retrieval", "harness-flashlite": "harness", "sid-swarm": "model"}
+RUN_MODE = {"bm25": "retrieval", "hybrid": "retrieval", "harness-flashlite": "harness", "sid-swarm": "model"}
 
 
 async def evaluate_groups(modes: list[str], harness_for: Callable[[str], Harness | Swarm],
